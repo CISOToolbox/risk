@@ -21,7 +21,8 @@ Correspondence table (KEEP IN SYNC — the fixture test enforces it):
     compliance  2     1→2 proofs get source=manual    1→2 proofs get source=manual
     audit       1     —                               —
     asset       1     —                               —
-    access      2     1→2 status/contract words       1→2 status/contract words
+    access      3     1→2 status/contract words,      1→2 status/contract words,
+                      2→3 users get comptes=[]        2→3 users get comptes=[]
     vendor      3     1→2 _migrateAssessmentToV2,     1→2 no-op passthrough*,
                       2→3 classification 0→null       2→3 classification 0→null
 
@@ -49,7 +50,7 @@ MODULE_REVS: dict[str, int] = {
     "compliance": 2,
     "audit": 1,
     "asset": 1,
-    "access": 2,
+    "access": 3,
     "vendor": 3,
 }
 
@@ -147,10 +148,18 @@ def _access_1_to_2(data: dict) -> None:
                 u[key] = words[value]
 
 
+def _access_2_to_3(data: dict) -> None:
+    """FEAT-74 lot 4. A user holds the accounts Pilot's directory gives them
+    (``comptes``, alembic 025); an older export has none: an empty list."""
+    for u in data.get("si_users") or []:
+        if isinstance(u, dict) and not isinstance(u.get("comptes"), list):
+            u["comptes"] = []
+
+
 MODULE_MIGRATIONS: dict[str, dict[int, Callable[[dict], None]]] = {
     "vendor": {1: _vendor_1_to_2, 2: _vendor_2_to_3},
     "compliance": {1: _compliance_1_to_2},
-    "access": {1: _access_1_to_2},
+    "access": {1: _access_1_to_2, 2: _access_2_to_3},
 }
 
 # Keys a module's migration chain is allowed to RESHAPE in place. The fixture
@@ -159,7 +168,7 @@ MODULE_MIGRATIONS: dict[str, dict[int, Callable[[dict], None]]] = {
 RESHAPED_KEYS: dict[str, set[str]] = {
     "vendor": {"vendors"},  # FEAT-54 2→3 coerces classification 0 -> null
     "compliance": {"preuves"},  # FEAT-73 1→2 gives each proof its source
-    "access": {"si_users"},  # FEAT-74 1→2 status and contract words
+    "access": {"si_users"},  # FEAT-74 1→2 status and contract words, 2→3 comptes
 }
 
 
