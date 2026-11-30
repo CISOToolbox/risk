@@ -21,8 +21,9 @@ Correspondence table (KEEP IN SYNC — the fixture test enforces it):
     compliance  2     1→2 proofs get source=manual    1→2 proofs get source=manual
     audit       1     —                               —
     asset       1     —                               —
-    access      3     1→2 status/contract words,      1→2 status/contract words,
-                      2→3 users get comptes=[]        2→3 users get comptes=[]
+    access      4     1→2 status/contract words,      1→2 status/contract words,
+                      2→3 users get comptes=[],       2→3 users get comptes=[],
+                      3→4 users lose account state    3→4 users lose account state
     vendor      3     1→2 _migrateAssessmentToV2,     1→2 no-op passthrough*,
                       2→3 classification 0→null       2→3 classification 0→null
 
@@ -50,7 +51,7 @@ MODULE_REVS: dict[str, int] = {
     "compliance": 2,
     "audit": 1,
     "asset": 1,
-    "access": 3,
+    "access": 4,
     "vendor": 3,
 }
 
@@ -156,10 +157,20 @@ def _access_2_to_3(data: dict) -> None:
             u["comptes"] = []
 
 
+def _access_3_to_4(data: dict) -> None:
+    """BUG-166. A user no longer holds an account state nor a last login:
+    those are the review entry's, given by its connector (BUG-165, alembic
+    026). The entries keep theirs."""
+    for u in data.get("si_users") or []:
+        if isinstance(u, dict):
+            u.pop("account_enabled", None)
+            u.pop("last_login_at", None)
+
+
 MODULE_MIGRATIONS: dict[str, dict[int, Callable[[dict], None]]] = {
     "vendor": {1: _vendor_1_to_2, 2: _vendor_2_to_3},
     "compliance": {1: _compliance_1_to_2},
-    "access": {1: _access_1_to_2, 2: _access_2_to_3},
+    "access": {1: _access_1_to_2, 2: _access_2_to_3, 3: _access_3_to_4},
 }
 
 # Keys a module's migration chain is allowed to RESHAPE in place. The fixture
@@ -168,7 +179,7 @@ MODULE_MIGRATIONS: dict[str, dict[int, Callable[[dict], None]]] = {
 RESHAPED_KEYS: dict[str, set[str]] = {
     "vendor": {"vendors"},  # FEAT-54 2→3 coerces classification 0 -> null
     "compliance": {"preuves"},  # FEAT-73 1→2 gives each proof its source
-    "access": {"si_users"},  # FEAT-74 1→2 status and contract words, 2→3 comptes
+    "access": {"si_users"},  # FEAT-74 1→2 status and contract words, 2→3 comptes, 3→4 account state
 }
 
 
