@@ -219,6 +219,18 @@ _registerTranslations("fr", {
     "chrome.context": "Contexte",
     "chrome.saved_at": "Enregistré {time}",
     "dir.names_placeholder": "Noms séparés par des virgules", // directory_picker
+    "dir.fn.title": "Fonctions", // directory_picker
+    "dir.fn.help": "Une fonction (RSSI, DSI…) tenue par des personnes de l'annuaire peut être propriétaire ou responsable à la place d'une personne ; chacun de ses titulaires est notifié.", // directory_picker
+    "dir.fn.empty": "Aucune fonction pour l'instant", // directory_picker
+    "dir.fn.add": "Ajouter une fonction", // directory_picker
+    "dir.fn.edit": "Modifier", // directory_picker
+    "dir.fn.name": "Fonction", // directory_picker
+    "dir.fn.holders": "Titulaires", // directory_picker
+    "dir.fn.no_people": "Personne dans l'annuaire : ajoutez d'abord des personnes depuis un champ propriétaire.", // directory_picker
+    "dir.fn.delete": "Supprimer", // directory_picker
+    "dir.fn.save": "Enregistrer", // directory_picker
+    "dir.fn.name_required": "La fonction doit avoir un nom", // directory_picker
+    "dir.fn.delete_confirm": "Supprimer {name} ? Ce dont elle est propriétaire affichera une fonction supprimée.", // directory_picker
     "dir.source": "Source de l'annuaire", // directory_picker
     "dir.source_local": "Base locale du module", // directory_picker
     "dir.source_pilot": "Annuaire central (Pilot)", // directory_picker
@@ -239,6 +251,15 @@ _registerTranslations("fr", {
     "ct.userpicker.create": "Créer \"{q}\"",
     "ct.userpicker.create_btn": "Créer l'utilisateur",
     "ct.userpicker.empty": "Aucun utilisateur",
+    "ct.userpicker.search_among": "Rechercher parmi {n}…",
+    "ct.userpicker.none": "Aucune sélection",
+    "ct.userpicker.no_match": "Aucun résultat",
+    "ct.userpicker.remove": "Retirer {name}",
+    "ct.userpicker.function": "Fonction",
+    "ct.userpicker.holder_one": "{n} titulaire",
+    "ct.userpicker.holders": "{n} titulaires",
+    "ct.userpicker.deleted_function": "Fonction supprimée",
+    "ct.userpicker.unknown_person": "Personne inconnue",
     "ct.userpicker.prenom": "Prénom",
     "ct.userpicker.nom": "Nom",
     "ct.userpicker.email": "Email",

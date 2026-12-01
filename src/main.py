@@ -119,6 +119,15 @@ async def on_startup():
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     logger.info("Database tables created")
+    # Older owner values (an email, a name, a team) become references to the
+    # directory once it answers (FEAT-76).
+    import asyncio
+    from src.directory_common import run_ref_conversion
+    from src.models import AnalysisBS, AnalysisMeasure, AnalysisVM
+    from src.routes.directory_proxy import load_directory
+    app.state.refs_task = asyncio.create_task(run_ref_conversion(
+        async_session, load_directory,
+        [(AnalysisVM, "responsable"), (AnalysisBS, "proprietaire"), (AnalysisMeasure, "responsable")]))
 
 
 app.mount("/", StaticFiles(directory="app", html=True), name="static")
