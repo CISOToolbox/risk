@@ -231,6 +231,9 @@ interface EbiosData {
 /* ── Globals provided by the lazy data / companion files ── */
 
 interface Window {
+    _dirResolve?: (value: string | null | undefined) => string;   /* directory_picker.js */
+    _dirFunctionsSettingsHTML?: () => string;                       /* directory_picker.js */
+    _dirFunctionsSettingsLoad?: () => void;
     /** FEAT-41 — flushes the debounced writes and resolves once they are
      *  gone. The AI assistant must await it: the server re-reads the
      *  analysis from the DB to compose the prompt. */
@@ -344,6 +347,7 @@ declare function propagateNameChange(id: string, newName: string): void;
 declare var _renderSnapshotsPanel: ((opts: any) => Promise<void>) | undefined;
 /** Installed by directory_picker.js (window._dirPicker) — generated decl empty (IIFE). */
 declare var _dirPicker: (currentValue: string | null | undefined, handler: string, argsJson: string) => string;
+declare var _dirRefPicker: (currentValue: string | null | undefined, handler: string, argsJson: string) => string;
 
 /** Analysis record in the IndexedDB catalog (EBIOS_RM_catalog). */
 interface EbCatalogRecord {

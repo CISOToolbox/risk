@@ -219,6 +219,18 @@ _registerTranslations("en", {
     "chrome.context": "Context",
     "chrome.saved_at": "Saved {time}",
     "dir.names_placeholder": "Comma-separated names", // directory_picker
+    "dir.fn.title": "Functions", // directory_picker
+    "dir.fn.help": "A function (CISO, IT department…) held by people of the directory can own or be responsible in place of a person; each of its holders is notified.", // directory_picker
+    "dir.fn.empty": "No function yet", // directory_picker
+    "dir.fn.add": "Add a function", // directory_picker
+    "dir.fn.edit": "Edit", // directory_picker
+    "dir.fn.name": "Function", // directory_picker
+    "dir.fn.holders": "Holders", // directory_picker
+    "dir.fn.no_people": "Nobody in the directory yet: add people from an owner field first.", // directory_picker
+    "dir.fn.delete": "Delete", // directory_picker
+    "dir.fn.save": "Save", // directory_picker
+    "dir.fn.name_required": "The function needs a name", // directory_picker
+    "dir.fn.delete_confirm": "Delete {name}? What it owns will show a deleted function.", // directory_picker
     "dir.source": "Directory source", // directory_picker
     "dir.source_local": "This module's local directory", // directory_picker
     "dir.source_pilot": "Central directory (Pilot)", // directory_picker
@@ -239,6 +251,15 @@ _registerTranslations("en", {
     "ct.userpicker.create": "Create \"{q}\"",
     "ct.userpicker.create_btn": "Create the user",
     "ct.userpicker.empty": "No users",
+    "ct.userpicker.search_among": "Search among {n}…",
+    "ct.userpicker.none": "None selected",
+    "ct.userpicker.no_match": "No match",
+    "ct.userpicker.remove": "Remove {name}",
+    "ct.userpicker.function": "Function",
+    "ct.userpicker.holder_one": "{n} holder",
+    "ct.userpicker.holders": "{n} holders",
+    "ct.userpicker.deleted_function": "Deleted function",
+    "ct.userpicker.unknown_person": "Unknown person",
     "ct.userpicker.prenom": "First name",
     "ct.userpicker.nom": "Last name",
     "ct.userpicker.email": "Email",

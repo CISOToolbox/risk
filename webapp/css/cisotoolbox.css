@@ -1045,6 +1045,12 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ct-accent); }
 }
 .ct-userpicker-create:hover { background: var(--ct-accent-tint); }
 .ct-userpicker-empty { padding: 10px; color: var(--ct-ink-2); font-size: 0.85em; text-align: center; }
+/* Several values (renderMulti): the picked ones as tags above the field. */
+.ct-userpicker-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 26px; margin-bottom: 6px; }
+.ct-userpicker-none { font-size: var(--ct-text-meta); color: var(--ct-ink-2); }
+.ct-userpicker-tag { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 4px 0 10px; border-radius: var(--ct-r-pill); background: var(--ct-accent-tint); color: var(--ct-accent-ink); font-size: var(--ct-text-meta); font-weight: 500; }
+.ct-userpicker-untag { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--ct-r-pill); background: transparent; color: inherit; font: inherit; font-size: 14px; line-height: 1; cursor: pointer; }
+.ct-userpicker-untag:hover, .ct-userpicker-untag:focus-visible { background: var(--ct-surface); }
 .ct-userpicker-plain { width: 100%; padding: 6px 10px; border: 1px solid var(--ct-line); border-radius: 6px; font-size: 0.9em; }
 
 /* ═══════════════════ 7. LEGACY (etapes 4-6, en cours) ═══════════════════

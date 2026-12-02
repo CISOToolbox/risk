@@ -1079,7 +1079,7 @@ function renderVM() {
         h += `<tr><td><strong>${esc(v.id)}</strong></td><td>${inp("vm", i, "nom", v.nom)}</td>
             <td${hd("nature")}>${sel("vm", i, "nature", v.nature || "", ["Information", "Processus"], _optionLabel)}</td>
             <td${hd("desc")}>${ta("vm", i, "description", v.description)}</td>
-            <td${hd("resp")}>${_dirPicker(v.responsable || "", "updateField", _da("vm", i, "responsable"))}</td>
+            <td${hd("resp")}>${_dirRefPicker(v.responsable || "", "updateField", _da("vm", i, "responsable"))}</td>
             <td>${delBtn("vm", i)}</td></tr>`;
     });
     h += '</tbody></table>';
@@ -1094,7 +1094,7 @@ function renderBS() {
         h += `<tr><td><strong>${esc(b.id)}</strong></td><td>${inp("bs", i, "nom", b.nom)}</td>
             <td${hd("type")}>${inp("bs", i, "type", b.type)}</td><td${hd("vm")}>${refSelect("bs", i, "vm", b.vm, vmOptions())}</td>
             <td${hd("loc")}>${inp("bs", i, "localisation", b.localisation)}</td>
-            <td${hd("prop")}>${_dirPicker(b.proprietaire || "", "updateField", _da("bs", i, "proprietaire"))}</td>
+            <td${hd("prop")}>${_dirRefPicker(b.proprietaire || "", "updateField", _da("bs", i, "proprietaire"))}</td>
             <td>${delBtn("bs", i)}</td></tr>`;
     });
     h += '</tbody></table>';
@@ -2122,7 +2122,7 @@ function renderMeasures() {
             <td${hd("phase")}>${inp("measures", i, "phase", m.phase)}</td>
             <td${hd("effet")}>${ta("measures", i, "effet", m.effet)}</td>
             <td${hd("ref")}>${refSelect("measures", i, "ref_socle", m.ref_socle, socleOptions())}</td>
-            <td${hd("resp")}>${_dirPicker(m.responsable || "", "updateField", _da("measures", i, "responsable"))}</td>
+            <td${hd("resp")}>${_dirRefPicker(m.responsable || "", "updateField", _da("measures", i, "responsable"))}</td>
             <td${hd("ech")}>${inp("measures", i, "echeance", m.echeance, "date")}</td>
             <td${hd("cout")}>${inp("measures", i, "cout", m.cout)}</td>
             <td${hd("statut")} class="ta-c"><span class="eff-badge" data-click="_effBadgeClick" data-pass-el>${m.statut ? _statutBadge(m.statut) : `<span class="text-muted fs-xs cursor-pointer">${t("ebios.col.sop_choose")}</span>`}</span><span class="hidden">${sel("measures", i, "statut", m.statut, ["Terminé", "En cours", "À étudier"], _statutLabel)}</span></td>
@@ -2392,7 +2392,7 @@ function renderSynthesis() {
         filteredMeasures.forEach(m => {
             msH += `<tr><td><strong>${esc(m.id)}</strong></td><td>${esc(m.mesure)}</td>`;
             msH += `<td>${m.origine ? _origineBadge(m.origine) : ""}</td>`;
-            msH += `<td>${esc(m.responsable || "")}</td>`;
+            msH += `<td>${esc(_ownerLabel(m.responsable))}</td>`;
             msH += `<td>${esc(m.echeance || "")}</td>`;
             msH += `<td>${m.statut ? _statutBadge(m.statut) : ""}</td></tr>`;
         });
@@ -2405,6 +2405,14 @@ function renderSynthesis() {
     }
     document.getElementById("synth-measures").innerHTML = msH;
 }
+/** The name an owner or responsible value stands for: a person or a function
+ *  of the directory (FEAT-76), else the value as stored. */
+function _ownerLabel(value) {
+    return typeof window._dirResolve === "function" ? window._dirResolve(value) : (value || "");
+}
+// The names references resolve to arrive with the directory.
+document.addEventListener("ct:directory", function () { if (typeof D !== "undefined" && D)
+    renderAll(); });
 function renderAll() {
     try {
         // Refresh toolbar right — preserve auth buttons, only inject settings once
@@ -2616,7 +2624,7 @@ async function exportSynthesisPPTX() {
             topRows = prioritaires;
         tableSlide(t("ebios.synth.top_risks"), [t("ebios.synth.col_ss"), t("ebios.synth.col_scenario"), t("ebios.synth.col_risque_initial"), t("ebios.synth.col_risque_residuel")], topRows.map(function (r) { return [r.id, r.scenario, riskCell(r.riskInit), riskCell(r.riskResid)]; }), t("ebios.synth.intro_top_risks"), 15).addNotes(t("ebios.synth.intro_top_risks"));
         // 6. Treatment plan (measures to implement)
-        tableSlide(t("ebios.synth.measures_title"), [t("ebios.synth.col_id"), t("ebios.synth.col_mesure"), t("ebios.synth.col_origine"), t("ebios.synth.col_responsable"), t("ebios.synth.col_echeance"), t("ebios.synth.col_statut")], sd.measures.todo.map(function (m) { return [m.id, m.mesure, m.origine || "", m.responsable || "", m.echeance || "", m.statut || ""]; }), t("ebios.synth.intro_pacs"), 12).addNotes(t("ebios.synth.intro_pacs"));
+        tableSlide(t("ebios.synth.measures_title"), [t("ebios.synth.col_id"), t("ebios.synth.col_mesure"), t("ebios.synth.col_origine"), t("ebios.synth.col_responsable"), t("ebios.synth.col_echeance"), t("ebios.synth.col_statut")], sd.measures.todo.map(function (m) { return [m.id, m.mesure, m.origine || "", _ownerLabel(m.responsable), m.echeance || "", m.statut || ""]; }), t("ebios.synth.intro_pacs"), 12).addNotes(t("ebios.synth.intro_pacs"));
         // 7. Residual risk acceptance
         s = pptx.addSlide();
         header(s, t("ebios.synth.acceptance_title"));
@@ -2909,8 +2917,8 @@ function _reportData() {
         ss_count: (D.ss || []).length,
         socle_avg: sd.socle.avg, mes_todo: sd.measures.toDoCount, mes_total: sd.measures.total,
         // loops — field names MUST match the tags in tools/tag-original-template.py
-        vm: (D.vm || []).map(x => ({ id: S(x.id), nom: S(x.nom), nature: S(_optionLabel(x.nature)), description: S(x.description), responsable: S(x.responsable) })),
-        bs: (D.bs || []).map(x => ({ id: S(x.id), nom: S(x.nom), type: S(x.type), vm: S(x.vm), localisation: S(x.localisation), proprietaire: S(x.proprietaire) })),
+        vm: (D.vm || []).map(x => ({ id: S(x.id), nom: S(x.nom), nature: S(_optionLabel(x.nature)), description: S(x.description), responsable: S(_ownerLabel(x.responsable)) })),
+        bs: (D.bs || []).map(x => ({ id: S(x.id), nom: S(x.nom), type: S(x.type), vm: S(x.vm), localisation: S(x.localisation), proprietaire: S(_ownerLabel(x.proprietaire)) })),
         er: (D.er || []).map(x => ({ id: S(x.id), vm: S(x.vm), evenement: S(x.evenement), impacts: S(x.impacts), gravite: S(x.gravite) })),
         sr_list: (D.sr_list || []).map(x => ({ id: S(x.id), nom: S(x.nom) })),
         ov_list: (D.ov_list || []).map(x => ({ id: S(x.id), nom: S(x.nom) })),
@@ -2928,7 +2936,7 @@ function _reportData() {
         ss: (D.ss || []).map(x => ({ id: S(x.id), scenario: S(x.scenario), pp: S(x.pp), bs: S(x.bs), er: S(x.er) })),
         risks_init: sd.rows.map(r => ({ id: S(r.id), scenario: S(r.scenario), gravite: S(r.gNum), vInit: S(r.vInit), riskInit: S(r.riskInit || "—") })),
         risks_resid: sd.rows.map(r => ({ id: S(r.id), scenario: S(r.scenario), reduction: S(r.riskInit || "—") + " → " + S(r.riskResid || "—") })),
-        measures: (D.measures || []).filter(x => !/termin|done/i.test(String(x.statut || ""))).map(x => ({ id: S(x.id), mesure: S(x.mesure), origine: S(_optionLabel(x.origine)), cout: S(x.cout), responsable: S(x.responsable), echeance: S(x.echeance), statut: S(_statutLabel(x.statut)) })),
+        measures: (D.measures || []).filter(x => !/termin|done/i.test(String(x.statut || ""))).map(x => ({ id: S(x.id), mesure: S(x.mesure), origine: S(_optionLabel(x.origine)), cout: S(x.cout), responsable: S(_ownerLabel(x.responsable)), echeance: S(x.echeance), statut: S(_statutLabel(x.statut)) })),
         socle: socleRows.map(s => isAnssi
             ? ({ ref: S(s.num), theme: S(s.thematique), mesure: S(s.mesure), conformite: _conf(s.conformite), ecart: S(s.ecart) })
             : ({ ref: S(s.ref), theme: S(s.theme), mesure: S(s.mesure), conformite: _conf(s.conformite), ecart: S(s.ecart) })),
@@ -3075,7 +3083,7 @@ function _fillExcelData(wb) {
             wsVM.getCell(r, 2).value = v.nom;
             wsVM.getCell(r, 3).value = v.nature || "";
             wsVM.getCell(r, 4).value = v.description || "";
-            wsVM.getCell(r, 5).value = v.responsable || "";
+            wsVM.getCell(r, 5).value = _ownerLabel(v.responsable);
         });
     }
     // BS
@@ -3088,7 +3096,7 @@ function _fillExcelData(wb) {
             wsBS.getCell(r, 3).value = b.type || "";
             wsBS.getCell(r, 4).value = b.vm || "";
             wsBS.getCell(r, 5).value = b.localisation || "";
-            wsBS.getCell(r, 6).value = b.proprietaire || "";
+            wsBS.getCell(r, 6).value = _ownerLabel(b.proprietaire);
         });
     }
     // PP
@@ -3247,7 +3255,7 @@ function _fillExcelData(wb) {
             wsM.getCell(r, 6).value = m.phase || "";
             wsM.getCell(r, 7).value = m.effet || "";
             wsM.getCell(r, 8).value = m.ref_socle || "";
-            wsM.getCell(r, 9).value = m.responsable || "";
+            wsM.getCell(r, 9).value = _ownerLabel(m.responsable);
             wsM.getCell(r, 10).value = m.echeance || "";
             wsM.getCell(r, 11).value = m.cout || "";
             wsM.getCell(r, 12).value = m.statut || "";
@@ -3710,9 +3718,10 @@ ${esc(e.stack || "")}</pre></section>`;
 }
 window.AI_APP_CONFIG = {
     storagePrefix: "ebios",
-    settingsExtraHTML: function () { return (typeof _demoSettingsHTML === "function" ? _demoSettingsHTML() : "") + (window._ctProxySettingsHTML ? window._ctProxySettingsHTML() : "") + (window._ctUsersSettingsHTML ? window._ctUsersSettingsHTML() : ""); },
+    settingsExtraHTML: function () { return (typeof _demoSettingsHTML === "function" ? _demoSettingsHTML() : "") + (window._ctProxySettingsHTML ? window._ctProxySettingsHTML() : "") + (window._ctUsersSettingsHTML ? window._ctUsersSettingsHTML() : "") + (window._dirFunctionsSettingsHTML ? window._dirFunctionsSettingsHTML() : ""); },
     onSettingsRendered: function () { if (typeof _wireDemoSettings === "function")
         _wireDemoSettings(); if (window._ctProxySettingsLoad)
         window._ctProxySettingsLoad(); if (window._ctUsersSettingsLoad)
-        window._ctUsersSettingsLoad(); }
+        window._ctUsersSettingsLoad(); if (window._dirFunctionsSettingsLoad)
+        window._dirFunctionsSettingsLoad(); }
 };

@@ -28,7 +28,22 @@
  *     user cancel.
  *
  *   ct_userpicker.getValue(id) / setValue(id, label) / setUsers(id, users)
+ *   ct_userpicker.getRef(id)    — the value to store in `refs` mode
+ *   ct_userpicker.refLabel(value, users, functions) — the name to show
  *   ct_userpicker._label(user)  — canonical label helper
+ *
+ * References (FEAT-76): with `refs: true` the picker also offers the
+ * functions of the organisation and stores a reference, `pp:<id>` for a
+ * person or `fn:<id>` for a function, read back by getRef() / onChange.
+ * The name shown is resolved each time, so a person who changes their email
+ * or name, or a renamed function, never leaves a stale value behind. A typed
+ * text that matches nobody is stored as typed. Without `refs`, the picker
+ * behaves as before (a label, the email to onChange).
+ *
+ * Several values (`renderMulti`): the same field and dropdown, the picked
+ * values shown as tags above it, from a list the caller gives (the functions
+ * of a person, the holders of a function). Picking keeps the list open to
+ * pick another; read the choice with getValues(id).
  *
  * Mount opts:
  *   slotId          — id of a <div> placeholder to be replaced (required)
@@ -41,6 +56,9 @@
  *                     (default "api/settings/directory-source"). Pass
  *                     null to skip detection and always render the picker
  *                     (e.g. in Pilot itself, which is the native directory).
+ *   refs            — store references and offer the functions (see above)
+ *   functionsUrl    — GET endpoint returning the functions, in refs mode
+ *                     (default "api/directory/functions")
  *   onCreate        — callback(query) → Promise<user|null>. Enables the
  *                     "+ Create" option. Caller is responsible for the
  *                     snapshot-and-reopen pattern around promptCreateUser()
@@ -53,6 +71,25 @@
     "use strict";
     // pickerId → { users, value, onCreate, onChange } — registered by render()
     var _instances = {};
+    var PERSON = "pp:", FUNCTION = "fn:";
+    /** The name to show for a stored value: a person's current name, a
+     *  function's name, a marker for a reference that no longer resolves,
+     *  the person behind an older email, else the value as is. */
+    function _refLabel(value, users, functions) {
+        var v = String(value || "").trim();
+        if (!v)
+            return "";
+        if (v.indexOf(FUNCTION) === 0) {
+            var f = (functions || []).find(function (x) { return x.id === v.slice(FUNCTION.length); });
+            return f ? f.nom : _i18n("ct.userpicker.deleted_function", "Deleted function");
+        }
+        if (v.indexOf(PERSON) === 0) {
+            var p = (users || []).find(function (x) { return x.id === v.slice(PERSON.length); });
+            return p ? _userLabel(p) : _i18n("ct.userpicker.unknown_person", "Unknown person");
+        }
+        var byMail = v.indexOf("@") > 0 ? (users || []).find(function (x) { return (x.email || "").toLowerCase() === v.toLowerCase(); }) : null;
+        return byMail ? _userLabel(byMail) : v;
+    }
     function _userLabel(u) {
         if (!u)
             return "";
@@ -77,9 +114,16 @@
         var id = opts.id;
         if (!id)
             throw new Error("ct_userpicker.render: id is required");
+        var users = Array.isArray(opts.users) ? opts.users : [];
+        var functions = opts.refs && Array.isArray(opts.functions) ? opts.functions : [];
+        var shown = opts.refs ? _refLabel(opts.value, users, functions) : (opts.value || "");
         _instances[id] = {
-            users: Array.isArray(opts.users) ? opts.users : [],
-            value: opts.value || "",
+            users: users,
+            functions: functions,
+            value: shown,
+            ref: opts.value || "",
+            mounted: { label: shown, ref: opts.value || "" },
+            refs: !!opts.refs,
             onCreate: opts.onCreate || null,
             onChange: opts.onChange || null
         };
@@ -87,12 +131,63 @@
         return ''
             + '<div class="ct-userpicker" id="' + esc(id) + '-wrap" style="position:relative">'
             + '<input type="text" id="' + esc(id) + '-search" autocomplete="off"'
-            + ' value="' + esc(opts.value || "") + '"'
+            + ' value="' + esc(shown) + '"'
             + ' placeholder="' + esc(ph) + '"'
             + ' data-input="_ctUpSearch" data-args=\'' + _da(id) + '\' data-pass-value'
             + ' data-click="_ctUpFocus"  data-args=\'' + _da(id) + '\' data-stop>'
             + '<div id="' + esc(id) + '-dd" class="ct-userpicker-dd" hidden></div>'
             + '</div>';
+    }
+    function renderMulti(opts) {
+        var id = opts.id;
+        if (!id)
+            throw new Error("ct_userpicker.renderMulti: id is required");
+        var items = Array.isArray(opts.items) ? opts.items : [];
+        var known = {};
+        items.forEach(function (i) { known[i.value] = true; });
+        _instances[id] = {
+            users: [], functions: [], value: "", ref: "", mounted: { label: "", ref: "" }, refs: false, onCreate: null, onChange: null,
+            multi: { items: items, selected: (opts.selected || []).filter(function (v) { return known[v]; }),
+                empty: opts.empty || _i18n("ct.userpicker.empty", "No users") }
+        };
+        return ''
+            + '<div class="ct-userpicker" id="' + esc(id) + '-wrap">'
+            + '<div class="ct-userpicker-tags" id="' + esc(id) + '-tags">' + _tagsHtml(id) + '</div>'
+            + '<input type="text" id="' + esc(id) + '-search" autocomplete="off"'
+            + ' placeholder="' + esc(opts.placeholder || _i18n("ct.userpicker.search_among", "Search among {n}…").replace("{n}", String(items.length))) + '"'
+            + ' data-input="_ctUpSearch" data-args=\'' + _da(id) + '\' data-pass-value'
+            + ' data-click="_ctUpFocus"  data-args=\'' + _da(id) + '\' data-stop>'
+            + '<div id="' + esc(id) + '-dd" class="ct-userpicker-dd" hidden></div>'
+            + '</div>';
+    }
+    function _tagsHtml(id) {
+        var m = _instances[id] && _instances[id].multi;
+        if (!m)
+            return "";
+        if (!m.selected.length)
+            return '<span class="ct-userpicker-none">' + esc(_i18n("ct.userpicker.none", "None selected")) + '</span>';
+        return m.selected.map(function (v) {
+            var item = m.items.find(function (i) { return i.value === v; });
+            var lbl = item ? item.label : v;
+            return '<span class="ct-userpicker-tag" data-value="' + esc(v) + '">' + esc(lbl)
+                + '<button type="button" class="ct-userpicker-untag" aria-label="' + esc(_i18n("ct.userpicker.remove", "Remove {name}").replace("{name}", lbl)) + '"'
+                + ' data-click="_ctUpRemove" data-args=\'' + _da(id, v) + '\' data-stop>×</button></span>';
+        }).join("");
+    }
+    function _renderMultiDropdown(id, query, dd) {
+        var m = _instances[id].multi;
+        var q = (query || "").toLowerCase().trim();
+        var h = m.items.filter(function (i) {
+            return m.selected.indexOf(i.value) < 0 && (!q || (i.label + " " + (i.meta || "")).toLowerCase().indexOf(q) >= 0);
+        }).map(function (i) {
+            return '<div class="ct-userpicker-item" data-value="' + esc(i.value) + '" data-click="_ctUpAdd" data-args=\''
+                + _da(id, i.value) + '\' data-stop data-pass-event>'
+                + '<div class="fw-600">' + esc(i.label) + '</div>'
+                + (i.meta ? '<div class="fs-xs text-muted">' + esc(i.meta) + '</div>' : '') + '</div>';
+        }).join("");
+        dd.innerHTML = h || '<div class="ct-userpicker-empty">' + esc(m.items.length ? _i18n("ct.userpicker.no_match", "No match") : m.empty) + '</div>';
+        dd.hidden = false;
+        _positionDropdown(id);
     }
     function _renderDropdown(id, query) {
         var inst = _instances[id];
@@ -101,16 +196,30 @@
         var dd = document.getElementById(id + "-dd");
         if (!dd)
             return;
+        if (inst.multi)
+            return _renderMultiDropdown(id, query, dd);
         var q = (query || "").toLowerCase().trim();
         // No slice — show every matching user. The dropdown has its own
         // max-height + scroll so very large directories stay usable.
         var matches = inst.users.filter(function (u) {
+            if (u.statut === "inactif")
+                return false; // kept to show their name, not offered
             if (!q)
                 return true;
             var lbl = _userLabel(u).toLowerCase();
             return lbl.indexOf(q) >= 0 || (u.email || "").toLowerCase().indexOf(q) >= 0;
         });
         var h = "";
+        // The functions first (refs mode): a role the organisation names
+        // ("CISO") before the people who may hold it.
+        inst.functions.filter(function (f) { return !q || f.nom.toLowerCase().indexOf(q) >= 0; }).forEach(function (f) {
+            var n = (f.members || []).length;
+            h += '<div class="ct-userpicker-item" data-function="' + esc(f.id) + '" data-click="_ctUpPick" data-args=\''
+                + _da(id, f.nom, "", FUNCTION + f.id) + '\' data-stop data-pass-event>'
+                + '<div class="fw-600">' + esc(f.nom) + ' <span class="ct-badge" data-tone="info">' + esc(_i18n("ct.userpicker.function", "Function")) + '</span></div>'
+                + '<div class="fs-xs text-muted">' + esc(_i18n(n === 1 ? "ct.userpicker.holder_one" : "ct.userpicker.holders", "{n} holder(s)").replace("{n}", String(n))) + '</div>'
+                + '</div>';
+        });
         matches.forEach(function (u) {
             var lbl = _userLabel(u);
             // `data-pass-event`: the picker is mounted inside the field's
@@ -118,7 +227,7 @@
             // input it labels — a second click that reopened the list right
             // after the pick. The handler cancels that default action.
             h += '<div class="ct-userpicker-item" data-click="_ctUpPick" data-args=\''
-                + _da(id, lbl, u.email || "") + '\' data-stop data-pass-event>'
+                + _da(id, lbl, u.email || "", u.id ? PERSON + u.id : (u.email || lbl)) + '\' data-stop data-pass-event>'
                 + '<div style="font-weight:600">' + esc(lbl) + '</div>'
                 + (u.email ? '<div style="font-size:0.75em;color:var(--ct-ink-2)">' + esc(u.email) + '</div>' : '')
                 + '</div>';
@@ -127,7 +236,7 @@
         // exactly match an existing entry.
         var exact = inst.users.some(function (u) {
             return _userLabel(u).toLowerCase() === q || (u.email || "").toLowerCase() === q;
-        });
+        }) || inst.functions.some(function (f) { return f.nom.toLowerCase() === q; });
         if (inst.onCreate && q && !exact) {
             var tmpl = _i18n("ct.userpicker.create", "Create \"{q}\"");
             h += '<div class="ct-userpicker-create" data-click="_ctUpCreate" data-args=\''
@@ -188,6 +297,10 @@
     });
     // Close every open dropdown when the click is outside any picker wrap.
     document.addEventListener("click", function (e) {
+        // A pick in a several-values list redraws it: the item clicked is gone
+        // from the page by now, and is no click outside.
+        if (e.target instanceof Node && !document.contains(e.target))
+            return;
         for (var id in _instances) {
             var wrap = document.getElementById(id + "-wrap");
             if (wrap && wrap.contains(e.target))
@@ -210,11 +323,15 @@
         // if the user confirms without clicking an item (useful in
         // standalone / local mode where there's no directory to pick
         // from and the typed string IS the answer).
-        if (inst)
-            inst.value = (query || "").trim();
+        if (inst && !inst.multi) {
+            inst.value = inst.ref = (query || "").trim();
+            // Typed back to the name it opened with: still that reference.
+            if (inst.refs && inst.mounted.label && inst.value === inst.mounted.label)
+                inst.ref = inst.mounted.ref;
+        }
         _renderDropdown(id, query || "");
     };
-    window._ctUpPick = function (id, label, email, ev) {
+    window._ctUpPick = function (id, label, email, ref, ev) {
         // The field's <label> would forward this click to the search input and
         // reopen the list we are about to close.
         if (ev && typeof ev.preventDefault === "function")
@@ -223,16 +340,52 @@
         if (!inst)
             return;
         inst.value = label;
+        inst.ref = ref || email || label;
         var inp = document.getElementById(id + "-search");
         if (inp)
             inp.value = label;
         var dd = document.getElementById(id + "-dd");
         if (dd)
             dd.hidden = true;
-        // Inline usage (e.g. _dirPicker cells): emit the selected email so the
-        // caller can save immediately. Modal callers don't pass onChange.
+        // Inline usage (e.g. _dirPicker cells): emit the selected email (the
+        // reference in refs mode) so the caller can save immediately. Modal
+        // callers don't pass onChange.
         if (inst.onChange)
-            inst.onChange(email || "");
+            inst.onChange(inst.refs ? inst.ref : (email || ""));
+    };
+    // Several values: a pick joins the tags, the search empties and the list
+    // stays open for the next one.
+    window._ctUpAdd = function (id, value, ev) {
+        if (ev && typeof ev.preventDefault === "function")
+            ev.preventDefault();
+        var m = _instances[id] && _instances[id].multi;
+        if (!m)
+            return;
+        if (m.selected.indexOf(value) < 0)
+            m.selected.push(value);
+        var tags = document.getElementById(id + "-tags");
+        if (tags)
+            tags.innerHTML = _tagsHtml(id);
+        var inp = document.getElementById(id + "-search");
+        if (inp) {
+            inp.value = "";
+            inp.focus();
+        }
+        _renderDropdown(id, "");
+    };
+    window._ctUpRemove = function (id, value) {
+        var m = _instances[id] && _instances[id].multi;
+        if (!m)
+            return;
+        m.selected = m.selected.filter(function (v) { return v !== value; });
+        var tags = document.getElementById(id + "-tags");
+        if (tags)
+            tags.innerHTML = _tagsHtml(id);
+        var dd = document.getElementById(id + "-dd");
+        if (dd && !dd.hidden) {
+            var inp = document.getElementById(id + "-search");
+            _renderDropdown(id, inp ? inp.value : "");
+        }
     };
     window._ctUpCreate = function (id, query, ev) {
         if (ev && typeof ev.preventDefault === "function")
@@ -255,11 +408,12 @@
             inst.users.push(created);
             var lbl = _userLabel(created);
             inst.value = lbl;
+            inst.ref = created.id ? PERSON + created.id : (created.email || lbl);
             var inp = document.getElementById(id + "-search");
             if (inp)
                 inp.value = lbl;
             if (inst.onChange)
-                inst.onChange(created.email || "");
+                inst.onChange(inst.refs ? inst.ref : (created.email || ""));
         }).catch(function (e) {
             if (typeof showStatus === "function")
                 showStatus(e.message || _i18n("misc.error", "Error"), true);
@@ -274,6 +428,10 @@
             getValue: function () {
                 var inst = _instances[pickerId];
                 return inst ? inst.value : "";
+            },
+            getRef: function () {
+                var inst = _instances[pickerId];
+                return inst ? (inst.refs ? inst.ref : inst.value) : "";
             },
             setValue: function (label) {
                 var inst = _instances[pickerId];
@@ -292,6 +450,10 @@
                 var el = document.getElementById(inputId);
                 return el ? el.value : "";
             },
+            getRef: function () {
+                var el = document.getElementById(inputId);
+                return el ? el.value : "";
+            },
             setValue: function (val) {
                 var el = document.getElementById(inputId);
                 if (el)
@@ -299,19 +461,21 @@
             }
         };
     }
-    function _mountPicker(opts, users) {
+    function _mountPicker(opts, users, functions) {
         var pickerId = opts.pickerId || "ct-userpicker";
         var slot = document.getElementById(opts.slotId);
         if (!slot) {
             // No slot — nothing to mount. Return a static handle so the
             // caller's getValue() stays safe.
-            return { mode: "none", getValue: function () { return opts.value || ""; }, setValue: function () { } };
+            return { mode: "none", getValue: function () { return opts.value || ""; }, getRef: function () { return opts.value || ""; }, setValue: function () { } };
         }
         slot.outerHTML = render({
             id: pickerId,
             value: opts.value || "",
             placeholder: opts.placeholder || "",
             users: users || [],
+            functions: functions || [],
+            refs: !!opts.refs,
             onCreate: typeof opts.onCreate === "function" ? opts.onCreate : null
         });
         return _pickerHandle(pickerId);
@@ -319,7 +483,7 @@
     function _mountPlain(opts) {
         var slot = document.getElementById(opts.slotId);
         if (!slot)
-            return { mode: "none", getValue: function () { return opts.value || ""; }, setValue: function () { } };
+            return { mode: "none", getValue: function () { return opts.value || ""; }, getRef: function () { return opts.value || ""; }, setValue: function () { } };
         var inputId = (opts.pickerId || "ct-userpicker") + "-plain";
         slot.outerHTML = '<input type="text" id="' + esc(inputId) + '"'
             + ' autocomplete="off" class="ct-userpicker-plain"'
@@ -337,13 +501,20 @@
         var sourceUrl = opts.sourceUrl === null
             ? null
             : (opts.sourceUrl || "api/settings/directory-source");
-        function fetchUsers() {
-            return fetch(directoryUrl, { credentials: "same-origin" })
+        function fetchList(url) {
+            return fetch(url, { credentials: "same-origin" })
                 .then(function (r) { return r.ok ? r.json() : []; })
                 .catch(function () { return []; });
         }
+        function mountWith(o) {
+            return Promise.all([
+                // the people who left too in refs mode, so a reference to one still shows the name
+                fetchList(o.refs ? directoryUrl + (directoryUrl.indexOf("?") >= 0 ? "&" : "?") + "include_inactive=true" : directoryUrl),
+                o.refs ? fetchList(o.functionsUrl || "api/directory/functions") : Promise.resolve([])
+            ]).then(function (lists) { return _mountPicker(o, lists[0], lists[1]); });
+        }
         if (sourceUrl === null) {
-            return fetchUsers().then(function (users) { return _mountPicker(opts, users); });
+            return mountWith(opts);
         }
         return fetch(sourceUrl, { credentials: "same-origin" })
             .then(function (r) { return r.ok ? r.json() : { pilot_available: false }; })
@@ -362,7 +533,7 @@
                 var mountOpts = effective === "pilot"
                     ? Object.assign({}, opts, { onCreate: undefined })
                     : opts;
-                return fetchUsers().then(function (users) { return _mountPicker(mountOpts, users); });
+                return mountWith(mountOpts);
             }
             return _mountPlain(opts);
         });
@@ -480,12 +651,22 @@
     // ──────────────────────────────────────────────────────────────
     window.ct_userpicker = {
         render: render,
+        renderMulti: renderMulti,
+        getValues: function (id) {
+            var m = _instances[id] && _instances[id].multi;
+            return m ? m.selected.slice() : [];
+        },
         mount: mount,
         promptCreateUser: promptCreateUser,
         getValue: function (id) {
             var inst = _instances[id];
             return inst ? inst.value : "";
         },
+        getRef: function (id) {
+            var inst = _instances[id];
+            return inst ? (inst.refs ? inst.ref : inst.value) : "";
+        },
+        refLabel: _refLabel,
         setValue: function (id, label) {
             var inst = _instances[id];
             if (inst)
