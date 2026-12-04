@@ -87,7 +87,6 @@ openpyxl==3.1.5                 # vendor (dora_export), add-on acme
 dnspython==2.9.2                # surface — GHSA-45c3-73f7-pv4m, GHSA-vvf4-9x63-8xvv
 dnstwist==20250130              # surface
 feedparser==6.0.11              # watch
-beautifulsoup4==4.13.3          # watch
 python-dateutil==2.9.0.post0    # watch; via botocore (access, asset, pilot)
 packaging==25.0                 # watch
 
