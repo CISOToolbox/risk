@@ -84,7 +84,7 @@ openpyxl==3.1.5                 # vendor (dora_export), add-on acme
 # Listed so a second consumer starts from the same version instead of
 # introducing a new generation of pins. Harmless as constraints: an entry for
 # a package that is not installed is simply ignored by pip.
-dnspython==2.9.0                # surface — GHSA-45c3-73f7-pv4m
+dnspython==2.9.2                # surface — GHSA-45c3-73f7-pv4m, GHSA-vvf4-9x63-8xvv
 dnstwist==20250130              # surface
 feedparser==6.0.11              # watch
 beautifulsoup4==4.13.3          # watch

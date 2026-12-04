@@ -3,7 +3,7 @@
 #   pip install --require-hashes -r requirements-lock.txt
 # Resolved for Python 3.13, any platform, with the repository's
 # constraints.txt and no release after 2026-09-17 (14-day cooldown), except:
-# pyjwt=2026-09-24 certifi=2026-10-21 dnspython=2026-10-09 authlib=2026-10-14 pyasn1=2026-10-27 joserfc=2026-10-18 mako=2026-09-23 setuptools=2026-10-20. Regenerate with tests/lock-deps.sh after changing an
+# pyjwt=2026-09-24 certifi=2026-10-21 dnspython=2026-11-04 authlib=2026-10-14 pyasn1=2026-10-27 joserfc=2026-10-18 mako=2026-09-23 setuptools=2026-10-20. Regenerate with tests/lock-deps.sh after changing an
 # input below.
 # input: requirements.txt sha256:f1fb5f3f62aa09b62d2ef1983937f324c9437a8888bc8236051a84c5579b7968
 alembic==1.18.4 \
