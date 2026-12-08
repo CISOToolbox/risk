@@ -150,6 +150,13 @@ def test_promotion_to_suite_admin_waits_for_the_next_sign_in(ac, monkeypatch):
     assert user.role == "user"
 
 
+def test_suite_admin_with_a_lower_module_right_is_admin_here(ac, monkeypatch):
+    """A suite admin is admin in every module, whatever the module map says:
+    a suite role may give them a lower right on this module."""
+    user, role = _resolve(ac, monkeypatch, _Pilot(_status("admin", "editor")), "admin", {"risk": "editor"})
+    assert role == "admin"
+
+
 def test_unchanged_admin_stays_admin(ac, monkeypatch):
     user, role = _resolve(ac, monkeypatch, _Pilot(_status("admin", "")), "admin", {})
     assert role == "admin"
@@ -209,8 +216,8 @@ def test_a_newer_token_asks_again(ac, monkeypatch):
 # ── A role the ladder does not list ─────────────────────────────────
 
 def test_suite_viewer_keeps_reading_access(ac_access, monkeypatch):
-    """Access's ladder starts at manager; a suite viewer read it before this
-    check and must keep doing so while nothing changed in Pilot."""
+    """A suite viewer read Access before this check and must keep doing so
+    while nothing changed in Pilot."""
     _, role = _resolve(ac_access, monkeypatch, _Pilot(_status("viewer", "")), "viewer", {})
     assert role == "viewer"
 

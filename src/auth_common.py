@@ -376,9 +376,9 @@ async def _upstream_status(email: str, token_exp: float = 0) -> Optional[dict]:
 def _role_rank(role: str) -> float:
     """Position of `role` in this module's ladder, -1 when it grants nothing.
 
-    A read-only role the ladder does not list (a suite viewer in Access, whose
-    ladder starts at manager) still reads, as before this check: it ranks
-    below every role of the ladder.
+    A read-only role the ladder does not list (a "reader" or a "triager"
+    stored before a ladder changed) still reads, as before this check: it
+    ranks below every role of the ladder.
     """
     ladder = MODULE_ROLES.get(MODULE_NAME, ())
     if role in ladder:
@@ -540,7 +540,7 @@ MODULE_ROLES: dict[str, tuple[str, ...]] = {
     "compliance": ("viewer", "editor", "admin"),
     "audit": ("viewer", "editor", "admin"),
     "asset": ("viewer", "contributor", "admin"),
-    "access": ("manager", "control", "admin"),
+    "access": ("viewer", "manager", "control", "admin"),
     "surface": ("viewer", "triager", "admin"),
     "appsec": ("viewer", "triager", "admin"),
     "watch": ("viewer", "editor", "admin"),
@@ -692,11 +692,11 @@ def _get_module_role(payload: dict) -> str:
 
 
 def _effective_module_role(payload: dict) -> str:
-    """`_get_module_role`, with a suite admin admin here whatever the map says."""
-    module_role = _get_module_role(payload)
-    if not module_role and payload.get("role") == "admin":
-        module_role = "admin"
-    return module_role
+    """`_get_module_role`, with a suite admin admin here whatever the map says
+    — even a lower right on this module, which a suite role may well give."""
+    if payload.get("role") == "admin":
+        return "admin"
+    return _get_module_role(payload)
 
 
 async def _resolve_user_from_cookie(
