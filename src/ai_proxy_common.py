@@ -179,13 +179,17 @@ def _hit_output_cap(provider: str, data: dict) -> bool:
     Each vendor names it differently, and all of them answer HTTP 200 while
     doing it — the truncation shows up only in this field.
     """
-    if provider in ("anthropic", "bedrock", "custom"):
+    if provider in ("anthropic", "bedrock"):
         return data.get("stop_reason") == "max_tokens"
     if provider == "gemini":
         cands = data.get("candidates") or [{}]
         return (cands[0] or {}).get("finishReason") == "MAX_TOKENS"
+    # The custom provider is reached through an OpenAI-compatible
+    # /chat/completions: finish_reason, as OpenAI and Mistral name it. Some
+    # gateways relay an Anthropic-style stop_reason instead.
     choices = data.get("choices") or [{}]
-    return (choices[0] or {}).get("finish_reason") == "length"
+    return ((choices[0] or {}).get("finish_reason") == "length"
+            or (provider == "custom" and data.get("stop_reason") == "max_tokens"))
 
 
 async def call_llm(db: AsyncSession, system: str, user_msg: str,
@@ -326,12 +330,37 @@ async def call_llm(db: AsyncSession, system: str, user_msg: str,
             detail=(f"AI reply truncated at the {max_tokens}-token output cap. "
                     "Narrow the request (fewer items at once) or raise "
                     "AI_MAX_TOKENS."))
+    return _reply_text(provider, data)
+
+
+def _text_parts(content) -> str:
+    """The text of a message content: a string, or a list of parts of which
+    only the "text" ones count. Some OpenAI-compatible providers (Mistral
+    among them) answer with a list, and a reasoning model puts its thinking
+    in parts of another type before the answer."""
+    if isinstance(content, str):
+        return content
+    if not isinstance(content, list):
+        return ""
+    return "".join(
+        p.get("text", "") if isinstance(p, dict) and p.get("type", "text") == "text" and isinstance(p.get("text"), str)
+        else (p if isinstance(p, str) else "")
+        for p in content
+    )
+
+
+def _reply_text(provider: str, data: dict) -> str:
+    """The answer text of a provider's JSON reply, always a string."""
     if provider in ("anthropic", "bedrock"):
-        return data.get("content", [{}])[0].get("text", "")
+        return _text_parts(data.get("content") or [])
     if provider == "gemini":
-        parts = (data.get("candidates", [{}])[0].get("content", {}) or {}).get("parts", [])
-        return "".join(p.get("text", "") for p in parts)
-    return data.get("choices", [{}])[0].get("message", {}).get("content", "")
+        cand = (data.get("candidates") or [{}])[0] or {}
+        parts = (cand.get("content") or {}).get("parts") or []
+        # A part flagged "thought" is the model's reasoning, not its answer.
+        return "".join(p.get("text", "") for p in parts
+                       if isinstance(p, dict) and not p.get("thought") and isinstance(p.get("text", ""), str))
+    message = ((data.get("choices") or [{}])[0] or {}).get("message") or {}
+    return _text_parts(message.get("content"))
 
 
 # Backwards-compatible alias for the historical private name.
