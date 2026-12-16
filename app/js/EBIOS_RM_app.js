@@ -2091,7 +2091,7 @@ function renderSOPSynth() {
             const tauxPct = sop.taux != null ? (sop.taux * 100).toFixed(0) + "%" : "";
             const tauxColor = sop.taux >= 0.7 ? "var(--ct-critical)" : sop.taux >= 0.4 ? "var(--ct-high)" : sop.taux >= 0.2 ? "var(--ct-medium)" : "var(--ct-low)";
             h += `<td class="fw-600">${esc(sop.sop)}</td>`;
-            h += `<td><div class="ct-flex ct-body ct-gap-1 ct-items-center">${ph.absent ? _effBadge(ph.absent, t("ebios.eff.absent"), "Absent") : ""}${ph.partiel ? _effBadge(ph.partiel, t("ebios.eff.partiel"), "Partiel") : ""}${ph.efficace ? _effBadge(ph.efficace, t("ebios.eff.efficace"), "Efficace") : ""}</div></td>`;
+            h += `<td><div class="ct-flex ct-col ct-gap-1 ct-items-center">${ph.absent ? _effBadge(ph.absent, t("ebios.eff.absent"), "Absent") : ""}${ph.partiel ? _effBadge(ph.partiel, t("ebios.eff.partiel"), "Partiel") : ""}${ph.efficace ? _effBadge(ph.efficace, t("ebios.eff.efficace"), "Efficace") : ""}</div></td>`;
             h += `<td class="ta-c"><span style="color:${tauxColor};font-weight:600">${tauxPct}</span></td>`;
             if (j === 0) {
                 h += `<td rowspan="${rspan}" class="ct-ta-c ct-va-top ct-strong">${vInit || ""}</td>`;
