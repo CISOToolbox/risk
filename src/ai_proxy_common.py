@@ -193,9 +193,13 @@ def _hit_output_cap(provider: str, data: dict) -> bool:
 
 
 async def call_llm(db: AsyncSession, system: str, user_msg: str,
-                   provider: str, model: str, max_tokens: int = AI_MAX_TOKENS) -> str:
+                   provider: str, model: str, max_tokens: int = AI_MAX_TOKENS,
+                   timeout: float = 170.0) -> str:
     """Call the configured AI provider with a system + user prompt and return
     the raw text. Shared by POST /complete and the business endpoints.
+
+    ``timeout`` stays under the suite proxy's 180 s for a call made while a
+    browser waits; a background job (a long reasoning) may give more.
 
     A custom provider needs no API key (the key is optional and carried by
     _get_custom_llm); every other provider must have one.
@@ -210,7 +214,7 @@ async def call_llm(db: AsyncSession, system: str, user_msg: str,
     # follow_redirects=False is httpx's default, stated here: a redirect is a
     # brand-new URL. The custom-provider branch below has its own guarded
     # client, which must never follow one either (it would undo the pin).
-    async with httpx.AsyncClient(timeout=170.0, follow_redirects=False) as client:
+    async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
         try:
             if provider == "anthropic":
                 resp = await client.post(
@@ -250,7 +254,7 @@ async def call_llm(db: AsyncSession, system: str, user_msg: str,
                 hdrs = {"Content-Type": "application/json", **_host_headers}
                 if custom.get("key"):
                     hdrs["Authorization"] = f"Bearer {custom['key']}"
-                async with httpx.AsyncClient(timeout=170.0, follow_redirects=False,
+                async with httpx.AsyncClient(timeout=timeout, follow_redirects=False,
                                              transport=httpx.AsyncHTTPTransport(proxy=_proxy)) as custom_client:
                     resp = await custom_client.post(
                         url, headers=hdrs, extensions=_ext,
